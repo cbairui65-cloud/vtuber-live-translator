@@ -146,7 +146,43 @@ let listening = false;
 let pendingText = "";
 let translationTimer = null;
 let requestNumber = 0;
+const DAILY_LIMIT = 50000;
 
+function getUsageKey() {
+  const today = new Date().toLocaleDateString("en-CA");
+  return "vtuber_usage_" + today;
+}
+
+function getUsage() {
+  return Number(localStorage.getItem(getUsageKey()) || 0);
+}
+
+function updateUsage() {
+  const used = getUsage();
+  const remaining = Math.max(0, DAILY_LIMIT - used);
+
+  document.getElementById("usage").textContent =
+    used.toLocaleString() + " / 50,000 字元";
+
+  document.getElementById("remaining").textContent =
+    "剩餘 " + remaining.toLocaleString() + " 字元";
+
+  document.getElementById("usageBar").value = used;
+}
+
+function addUsage(text) {
+  const used = getUsage();
+  const count = Array.from(text).length;
+
+  localStorage.setItem(
+    getUsageKey(),
+    String(used + count)
+  );
+
+  updateUsage();
+}
+
+updateUsage();
 function setStatus(text) {
   statusText.textContent = "狀態：" + text;
 }
