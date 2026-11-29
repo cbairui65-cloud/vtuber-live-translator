@@ -188,6 +188,10 @@ function setStatus(text) {
 }
 
 function translateText(text) {
+  const params = new URLSearchParams({
+  q: text,
+  langpair: sourceLanguage + "|zh-TW"
+});
   const currentRequest = ++requestNumber;
   const sourceLanguage =
     language.value === "ja-JP" ? "ja" : "en";
