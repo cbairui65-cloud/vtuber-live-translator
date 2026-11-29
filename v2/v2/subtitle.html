@@ -170,6 +170,7 @@ let listening = false;
 let pendingText = "";
 let translationTimer = null;
 let requestNumber = 0;
+
 const DAILY_LIMIT = 50000;
 
 function getUsageKey() {
@@ -185,13 +186,23 @@ function updateUsage() {
   const used = getUsage();
   const remaining = Math.max(0, DAILY_LIMIT - used);
 
-  document.getElementById("usage").textContent =
-    used.toLocaleString() + " / 50,000 字元";
+  const usage = document.getElementById("usage");
+  const remainingElement = document.getElementById("remaining");
+  const usageBar = document.getElementById("usageBar");
 
-  document.getElementById("remaining").textContent =
-    "剩餘 " + remaining.toLocaleString() + " 字元";
+  if (usage) {
+    usage.textContent =
+      used.toLocaleString() + " / 50,000 字元";
+  }
 
-  document.getElementById("usageBar").value = used;
+  if (remainingElement) {
+    remainingElement.textContent =
+      "剩餘 " + remaining.toLocaleString() + " 字元";
+  }
+
+  if (usageBar) {
+    usageBar.value = Math.min(used, DAILY_LIMIT);
+  }
 }
 
 function addUsage(text) {
@@ -206,26 +217,29 @@ function addUsage(text) {
   updateUsage();
 }
 
-updateUsage();
 function setStatus(text) {
   statusText.textContent = "狀態：" + text;
 }
 
 function translateText(text) {
-  const params = new URLSearchParams({
-  q: text,
-  langpair: sourceLanguage + "|zh-TW"
-});
   const currentRequest = ++requestNumber;
+
   const sourceLanguage =
     language.value === "ja-JP" ? "ja" : "en";
 
-  translatedText.textContent = "翻譯中……";
+  const emailElement = document.getElementById("email");
+  const email = emailElement ? emailElement.value.trim() : "";
 
   const params = new URLSearchParams({
     q: text,
     langpair: sourceLanguage + "|zh-TW"
   });
+
+  if (email) {
+    params.set("de", email);
+  }
+
+  translatedText.textContent = "翻譯中……";
 
   fetch(
     "https://api.mymemory.translated.net/get?" +
@@ -259,6 +273,7 @@ function translateText(text) {
 
     translatedText.textContent =
       "翻譯失敗：" + error.message;
+
     setStatus("翻譯失敗，請稍後再試");
   });
 }
@@ -268,12 +283,12 @@ function scheduleTranslation(text) {
 
   clearTimeout(translationTimer);
 
-  // 等待短暫停頓，合併同一句的辨識結果
   translationTimer = setTimeout(() => {
     const textToTranslate = pendingText.trim();
     pendingText = "";
 
     if (textToTranslate) {
+      addUsage(textToTranslate);
       translateText(textToTranslate);
     }
   }, 900);
@@ -286,6 +301,7 @@ function flushTranslation() {
   pendingText = "";
 
   if (textToTranslate) {
+    addUsage(textToTranslate);
     translateText(textToTranslate);
   }
 }
@@ -389,6 +405,9 @@ function stopRecognition() {
 startButton.addEventListener("click", startRecognition);
 stopButton.addEventListener("click", stopRecognition);
 
+updateUsage();
 </script>
+
+
 </body>
 </html>
