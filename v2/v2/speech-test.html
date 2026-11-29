@@ -1,0 +1,164 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTuber Live Translator V3</title>
+<style>
+body {
+  font-family: sans-serif;
+  background: #151923;
+  color: white;
+  padding: 22px;
+}
+main {
+  max-width: 500px;
+  margin: auto;
+}
+h1 { color: #8ab4ff; }
+select, button {
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border-radius: 10px;
+  font-size: 16px;
+}
+button {
+  border: 0;
+  background: #477bea;
+  color: white;
+}
+button:disabled { opacity: .45; }
+.panel {
+  background: #252c3b;
+  padding: 16px;
+  border-radius: 12px;
+  margin-top: 16px;
+  min-height: 100px;
+  overflow-wrap: anywhere;
+}
+#status { color: #9fc2ff; }
+#result { font-size: 20px; }
+#interim { color: #aaa; }
+</style>
+</head>
+<body>
+<main>
+<h1>VTuber Live Translator V3</h1>
+<p>即時語音辨識測試</p>
+
+<label for="language">辨識語言</label>
+<select id="language">
+  <option value="ja-JP">日文 Japanese</option>
+  <option value="en-US">英文 English</option>
+</select>
+
+<button id="start">開始辨識</button>
+<button id="stop" disabled>停止辨識</button>
+
+<div class="panel">
+  <p id="status">等待開始</p>
+</div>
+
+<div class="panel">
+  <strong>辨識結果：</strong>
+  <p id="result">尚無內容</p>
+  <p id="interim"></p>
+</div>
+
+<script>
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+const statusText = document.getElementById("status");
+const resultText = document.getElementById("result");
+const interimText = document.getElementById("interim");
+const startButton = document.getElementById("start");
+const stopButton = document.getElementById("stop");
+const languageSelect = document.getElementById("language");
+
+let recognition;
+let running = false;
+
+if (!SpeechRecognition) {
+  statusText.textContent =
+    "此 Safari 環境不支援語音辨識 API。";
+  startButton.disabled = true;
+} else {
+  recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    statusText.textContent = "正在聆聽…";
+    startButton.disabled = true;
+    stopButton.disabled = false;
+  };
+
+  recognition.onresult = (event) => {
+    let interim = "";
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const text = event.results[i][0].transcript;
+
+      if (event.results[i].isFinal) {
+        if (resultText.textContent === "尚無內容") {
+          resultText.textContent = "";
+        }
+        resultText.textContent += text + "\n";
+      } else {
+        interim += text;
+      }
+    }
+
+    interimText.textContent = interim;
+  };
+
+  recognition.onerror = (event) => {
+    statusText.textContent = "辨識錯誤：" + event.error;
+    running = false;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+  };
+
+  recognition.onend = () => {
+    running = false;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+
+    if (statusText.textContent === "正在聆聽…") {
+      statusText.textContent = "辨識已結束";
+    }
+  };
+
+  startButton.addEventListener("click", () => {
+    if (running) return;
+
+    recognition.lang = languageSelect.value;
+    resultText.textContent = "尚無內容";
+    interimText.textContent = "";
+    running = true;
+
+    try {
+      recognition.start();
+    } catch (error) {
+      running = false;
+      statusText.textContent = "無法啟動：" + error.message;
+      startButton.disabled = false;
+      stopButton.disabled = true;
+    }
+  });
+
+  stopButton.addEventListener("click", () => {
+    if (recognition && running) {
+      recognition.stop();
+    }
+  });
+}
+</script>
+</main>
+</body>
+</html>
