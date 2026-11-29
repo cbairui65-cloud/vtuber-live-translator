@@ -1,0 +1,61 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VTuber Translator - Mic Test</title>
+<style>
+body{background:#10121b;color:white;font-family:Arial,sans-serif;padding:24px}
+main{max-width:520px;margin:auto}
+section{background:#202438;padding:20px;border-radius:16px;margin-top:20px}
+button{width:100%;padding:15px;margin-top:12px;border:0;border-radius:10px;background:#8978ff;color:white;font-size:16px}
+#status{color:#9ce6bd;line-height:1.7}
+</style>
+</head>
+<body>
+<main>
+<h2>VTuber Live Translator</h2>
+<p>V2.1 麥克風測試</p>
+<section>
+<h3>麥克風權限</h3>
+<p id="status">尚未測試</p>
+<button onclick="startMic()">測試麥克風</button>
+<button onclick="stopMic()">停止測試</button>
+</section>
+<section>
+<h3>瀏覽器語音辨識支援</h3>
+<p id="support">正在檢查……</p>
+</section>
+</main>
+<script>
+let stream=null;
+
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+document.getElementById("support").textContent =
+  SpeechRecognition
+  ? "偵測到語音辨識 API，仍需實際測試。"
+  : "未偵測到語音辨識 API。";
+
+async function startMic(){
+  const status=document.getElementById("status");
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    status.textContent="麥克風已取得權限！目前正在接收聲音。";
+  }catch(error){
+    status.textContent="無法開啟麥克風："+error.name;
+  }
+}
+
+function stopMic(){
+  if(stream){
+    stream.getTracks().forEach(track=>track.stop());
+    stream=null;
+  }
+  document.getElementById("status").textContent="測試已停止。";
+}
+</script>
+</body>
+</html>
