@@ -62,10 +62,18 @@ document.getElementById("translate").onclick = async () => {
   result.textContent = "翻譯中……";
 
   try {
-    const params = new URLSearchParams({
-      q: source,
-      langpair: lang + "|zh-TW"
-    });
+    const email = document.getElementById("email").value.trim();
+
+const params = new URLSearchParams({
+  q: text,
+  langpair: sourceLanguage + "|zh-TW"
+});
+
+if (email) {
+  params.set("de", email);
+}
+
+addUsage(text);
 
     const response = await fetch(
       "https://api.mymemory.translated.net/get?" + params
