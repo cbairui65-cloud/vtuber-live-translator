@@ -99,7 +99,24 @@ button.stop {
   <h3>原文</h3>
   <div id="original" class="output">等待語音……</div>
 </div>
+<div class="panel">
+  <h3>今日翻譯用量</h3>
+  <p id="usage">0 / 50,000 字元</p>
+  <progress id="usageBar" value="0"
+    max="50000" style="width:100%"></progress>
+  <p id="remaining">剩餘 50,000 字元</p>
+  <p class="small">每日額度，依目前裝置記錄</p>
+</div>
 
+<div class="panel">
+  <h3>MyMemory 電子郵件</h3>
+  <input id="email" type="email"
+    placeholder="輸入你的電子郵件（選填）"
+    style="width:100%;padding:12px">
+  <p class="small">
+    使用電子郵件提高 API 額度。電子郵件會傳送給 MyMemory。
+  </p>
+</div>
 <div class="panel">
   <h3>繁體中文字幕</h3>
   <div id="translated" class="output translation">
