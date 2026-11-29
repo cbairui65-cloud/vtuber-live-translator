@@ -1,175 +1,313 @@
 
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VTuber Live Translator V4</title>
+<title>VTuber Live Translator V5</title>
+
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  padding: 22px;
-  background: #111722;
-  color: white;
-  font-family: -apple-system, sans-serif;
-}
-main { max-width: 520px; margin: auto; }
-h1 { color: #91baff; }
-.panel {
-  background: #202b3b;
-  border-radius: 16px;
   padding: 20px;
-  margin: 18px 0;
+  background: #171923;
+  color: white;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
+
+h2 {
+  color: #b9a8ff;
+}
+
+.panel {
+  background: #292d3e;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 15px 0;
+}
+
 select, button {
   width: 100%;
   padding: 14px;
-  border: 0;
-  border-radius: 10px;
   margin-top: 10px;
+  border: 0;
+  border-radius: 9px;
   font-size: 16px;
 }
-button { background: #477bea; color: white; }
-button:disabled { opacity: .4; }
-#subtitle {
-  font-size: 27px;
-  line-height: 1.5;
-  min-height: 100px;
+
+select {
+  background: #41465c;
+  color: white;
+}
+
+button {
+  background: #7562df;
+  color: white;
+  font-weight: bold;
+}
+
+button.stop {
+  background: #bd5262;
+}
+
+.output {
+  min-height: 65px;
+  font-size: 19px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
-#original {
-  color: #aebbd0;
-  font-size: 15px;
-  overflow-wrap: anywhere;
+
+.translation {
+  color: #a9e6c1;
+  font-size: 22px;
 }
-#status { color: #91baff; }
-.small { color: #9ba9bd; font-size: 13px; }
+
+.small {
+  color: #aeb3c5;
+  font-size: 13px;
+}
+
+#status {
+  color: #f0d68a;
+}
 </style>
 </head>
+
 <body>
-<main>
-<h1>VTuber Live Translator</h1>
-<p class="small">V4 · 即時字幕測試版</p>
+
+<h2>VTuber Live Translator V5</h2>
+<p class="small">日文／英文語音辨識 → 繁體中文字幕</p>
 
 <div class="panel">
-  <p id="status">等待開始</p>
-  <label for="language">語音辨識語言</label>
+  <label for="language">辨識語言</label>
   <select id="language">
-    <option value="ja-JP">日文 Japanese</option>
-    <option value="en-US">英文 English</option>
+    <option value="ja-JP">日文</option>
+    <option value="en-US">英文</option>
   </select>
+
   <button id="start">開始辨識</button>
-  <button id="stop" disabled>停止辨識</button>
+  <button id="stop" class="stop" disabled>停止辨識</button>
+
+  <p id="status">狀態：等待開始</p>
 </div>
 
 <div class="panel">
-  <p class="small">辨識語言</p>
-  <strong id="detected">尚未辨識</strong>
-  <p class="small">最新一句原文</p>
-  <div id="original">等待語音……</div>
+  <h3>原文</h3>
+  <div id="original" class="output">等待語音……</div>
 </div>
 
 <div class="panel">
-  <p class="small">繁體中文字幕</p>
-  <div id="subtitle">等待翻譯……</div>
-  <p class="small">目前尚未連接翻譯服務</p>
+  <h3>繁體中文字幕</h3>
+  <div id="translated" class="output translation">
+    等待翻譯……
+  </div>
 </div>
+
+<p class="small">
+翻譯服務：MyMemory 免費 API<br>
+目前使用麥克風收音，不會直接擷取 YouTube 或 Twitch App 的聲音。
+</p>
 
 <script>
-const API =
+const SpeechRecognition =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
-const status = document.getElementById("status");
-const original = document.getElementById("original");
-const subtitle = document.getElementById("subtitle");
-const detected = document.getElementById("detected");
 const language = document.getElementById("language");
-const start = document.getElementById("start");
-const stop = document.getElementById("stop");
+const startButton = document.getElementById("start");
+const stopButton = document.getElementById("stop");
+const statusText = document.getElementById("status");
+const originalText = document.getElementById("original");
+const translatedText = document.getElementById("translated");
 
-let recognition;
-let running = false;
+let recognition = null;
+let listening = false;
+let pendingText = "";
+let translationTimer = null;
+let requestNumber = 0;
 
-function detectLanguage(text) {
-  if (/[\u3040-\u30ff\u3400-\u9fff]/.test(text)) {
-    return "日文／含漢字";
-  }
-  if (/[a-zA-Z]/.test(text)) {
-    return "英文";
-  }
-  return "無法判斷";
+function setStatus(text) {
+  statusText.textContent = "狀態：" + text;
 }
 
-if (!API) {
-  status.textContent = "此瀏覽器不支援語音辨識";
-  start.disabled = true;
-} else {
-  recognition = new API();
+function translateText(text) {
+  const currentRequest = ++requestNumber;
+  const sourceLanguage =
+    language.value === "ja-JP" ? "ja" : "en";
+
+  translatedText.textContent = "翻譯中……";
+
+  const params = new URLSearchParams({
+    q: text,
+    langpair: sourceLanguage + "|zh-TW"
+  });
+
+  fetch(
+    "https://api.mymemory.translated.net/get?" +
+    params.toString()
+  )
+  .then(response => {
+    if (!response.ok) {
+      throw new Error("網路回應錯誤");
+    }
+    return response.json();
+  })
+  .then(data => {
+    if (currentRequest !== requestNumber) return;
+
+    if (
+      Number(data.responseStatus) !== 200 ||
+      !data.responseData
+    ) {
+      throw new Error(
+        data.responseDetails || "翻譯服務暫時無法使用"
+      );
+    }
+
+    translatedText.textContent =
+      data.responseData.translatedText || "沒有翻譯結果";
+
+    setStatus(listening ? "辨識中" : "翻譯完成");
+  })
+  .catch(error => {
+    if (currentRequest !== requestNumber) return;
+
+    translatedText.textContent =
+      "翻譯失敗：" + error.message;
+    setStatus("翻譯失敗，請稍後再試");
+  });
+}
+
+function scheduleTranslation(text) {
+  pendingText += (pendingText ? " " : "") + text;
+
+  clearTimeout(translationTimer);
+
+  // 等待短暫停頓，合併同一句的辨識結果
+  translationTimer = setTimeout(() => {
+    const textToTranslate = pendingText.trim();
+    pendingText = "";
+
+    if (textToTranslate) {
+      translateText(textToTranslate);
+    }
+  }, 900);
+}
+
+function flushTranslation() {
+  clearTimeout(translationTimer);
+
+  const textToTranslate = pendingText.trim();
+  pendingText = "";
+
+  if (textToTranslate) {
+    translateText(textToTranslate);
+  }
+}
+
+function startRecognition() {
+  if (!SpeechRecognition) {
+    setStatus("此瀏覽器不支援語音辨識");
+    return;
+  }
+
+  if (listening) return;
+
+  recognition = new SpeechRecognition();
+
+  recognition.lang = language.value;
   recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
+
+  pendingText = "";
+  listening = true;
+
+  startButton.disabled = true;
+  stopButton.disabled = false;
+  language.disabled = true;
+
+  setStatus("正在啟動麥克風……");
 
   recognition.onstart = () => {
-    status.textContent = "正在聆聽……";
-    running = true;
-    start.disabled = true;
-    stop.disabled = false;
+    setStatus("辨識中");
   };
 
-  recognition.onresult = (event) => {
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const text = event.results[i][0].transcript.trim();
+  recognition.onresult = event => {
+    let interim = "";
+    let finalText = "";
 
-      if (text) {
-        original.textContent = text;
-        detected.textContent = detectLanguage(text);
+    for (
+      let i = event.resultIndex;
+      i < event.results.length;
+      i++
+    ) {
+      const result = event.results[i];
+      const text = result[0].transcript.trim();
 
-        if (event.results[i].isFinal) {
-          subtitle.textContent = "等待翻譯服務接入……";
-        }
+      if (!text) continue;
+
+      if (result.isFinal) {
+        finalText += text + " ";
+      } else {
+        interim += text + " ";
       }
+    }
+
+    if (finalText.trim()) {
+      const confirmed = finalText.trim();
+
+      originalText.textContent =
+        confirmed + (interim ? " " + interim.trim() : "");
+
+      scheduleTranslation(confirmed);
+    } else if (interim.trim()) {
+      originalText.textContent = interim.trim();
     }
   };
 
-  recognition.onerror = (event) => {
-    status.textContent = "辨識錯誤：" + event.error;
-    running = false;
-    start.disabled = false;
-    stop.disabled = true;
+  recognition.onerror = event => {
+    setStatus("辨識錯誤：" + event.error);
   };
 
   recognition.onend = () => {
-    running = false;
-    start.disabled = false;
-    stop.disabled = true;
+    listening = false;
 
-    if (status.textContent === "正在聆聽……") {
-      status.textContent = "辨識已結束";
+    flushTranslation();
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    language.disabled = false;
+
+    if (statusText.textContent === "狀態：辨識中") {
+      setStatus("辨識已停止");
     }
   };
 
-  start.onclick = () => {
-    if (running) return;
-
-    recognition.lang = language.value;
-    original.textContent = "等待語音……";
-    subtitle.textContent = "等待翻譯……";
-    detected.textContent = "尚未辨識";
-
-    try {
-      recognition.start();
-    } catch (error) {
-      status.textContent = "啟動失敗：" + error.message;
-    }
-  };
-
-  stop.onclick = () => {
-    if (running) recognition.stop();
-  };
+  try {
+    recognition.start();
+  } catch (error) {
+    listening = false;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    language.disabled = false;
+    setStatus("無法啟動：" + error.message);
+  }
 }
+
+function stopRecognition() {
+  if (recognition && listening) {
+    setStatus("正在停止……");
+    recognition.stop();
+  }
+}
+
+startButton.addEventListener("click", startRecognition);
+stopButton.addEventListener("click", stopRecognition);
+
 </script>
-</main>
 </body>
 </html>
