@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTuber Live Translator V4</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 22px;
+  background: #111722;
+  color: white;
+  font-family: -apple-system, sans-serif;
+}
+main { max-width: 520px; margin: auto; }
+h1 { color: #91baff; }
+.panel {
+  background: #202b3b;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 18px 0;
+}
+select, button {
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: 10px;
+  margin-top: 10px;
+  font-size: 16px;
+}
+button { background: #477bea; color: white; }
+button:disabled { opacity: .4; }
+#subtitle {
+  font-size: 27px;
+  line-height: 1.5;
+  min-height: 100px;
+  overflow-wrap: anywhere;
+}
+#original {
+  color: #aebbd0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#status { color: #91baff; }
+.small { color: #9ba9bd; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>VTuber Live Translator</h1>
+<p class="small">V4 · 即時字幕測試版</p>
+
+<div class="panel">
+  <p id="status">等待開始</p>
+  <label for="language">語音辨識語言</label>
+  <select id="language">
+    <option value="ja-JP">日文 Japanese</option>
+    <option value="en-US">英文 English</option>
+  </select>
+  <button id="start">開始辨識</button>
+  <button id="stop" disabled>停止辨識</button>
+</div>
+
+<div class="panel">
+  <p class="small">辨識語言</p>
+  <strong id="detected">尚未辨識</strong>
+  <p class="small">最新一句原文</p>
+  <div id="original">等待語音……</div>
+</div>
+
+<div class="panel">
+  <p class="small">繁體中文字幕</p>
+  <div id="subtitle">等待翻譯……</div>
+  <p class="small">目前尚未連接翻譯服務</p>
+</div>
+
+<script>
+const API =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+const status = document.getElementById("status");
+const original = document.getElementById("original");
+const subtitle = document.getElementById("subtitle");
+const detected = document.getElementById("detected");
+const language = document.getElementById("language");
+const start = document.getElementById("start");
+const stop = document.getElementById("stop");
+
+let recognition;
+let running = false;
+
+function detectLanguage(text) {
+  if (/[\u3040-\u30ff\u3400-\u9fff]/.test(text)) {
+    return "日文／含漢字";
+  }
+  if (/[a-zA-Z]/.test(text)) {
+    return "英文";
+  }
+  return "無法判斷";
+}
+
+if (!API) {
+  status.textContent = "此瀏覽器不支援語音辨識";
+  start.disabled = true;
+} else {
+  recognition = new API();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    status.textContent = "正在聆聽……";
+    running = true;
+    start.disabled = true;
+    stop.disabled = false;
+  };
+
+  recognition.onresult = (event) => {
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const text = event.results[i][0].transcript.trim();
+
+      if (text) {
+        original.textContent = text;
+        detected.textContent = detectLanguage(text);
+
+        if (event.results[i].isFinal) {
+          subtitle.textContent = "等待翻譯服務接入……";
+        }
+      }
+    }
+  };
+
+  recognition.onerror = (event) => {
+    status.textContent = "辨識錯誤：" + event.error;
+    running = false;
+    start.disabled = false;
+    stop.disabled = true;
+  };
+
+  recognition.onend = () => {
+    running = false;
+    start.disabled = false;
+    stop.disabled = true;
+
+    if (status.textContent === "正在聆聽……") {
+      status.textContent = "辨識已結束";
+    }
+  };
+
+  start.onclick = () => {
+    if (running) return;
+
+    recognition.lang = language.value;
+    original.textContent = "等待語音……";
+    subtitle.textContent = "等待翻譯……";
+    detected.textContent = "尚未辨識";
+
+    try {
+      recognition.start();
+    } catch (error) {
+      status.textContent = "啟動失敗：" + error.message;
+    }
+  };
+
+  stop.onclick = () => {
+    if (running) recognition.stop();
+  };
+}
+</script>
+</main>
+</body>
+</html>
