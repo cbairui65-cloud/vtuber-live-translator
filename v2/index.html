@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTuber Live Translator V2</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:22px;background:#10121b;color:#f4f4f8;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif
+}
+main{max-width:600px;margin:auto}
+h1{font-size:25px}
+.sub{color:#a6a8b8;font-size:14px}
+.card{
+  background:#1c2030;border:1px solid #34394e;
+  border-radius:16px;padding:17px;margin:16px 0
+}
+textarea{
+  width:100%;min-height:120px;background:#111522;color:white;
+  border:1px solid #454b61;border-radius:10px;padding:12px;
+  font-size:16px;resize:vertical
+}
+button{
+  border:0;border-radius:10px;padding:13px 16px;
+  background:#8d7bff;color:white;font-size:15px;font-weight:600;
+  margin-top:12px;width:100%
+}
+.result{font-size:19px;line-height:1.6;white-space:pre-wrap}
+.tag{color:#b7aaff;font-size:13px}
+.status{color:#8ee0b0}
+</style>
+</head>
+<body>
+<main>
+<h1>VTuber Live Translator</h1>
+<p class="sub">Version 2.0 · Japanese / English</p>
+
+<section class="card">
+  <div class="tag">第一階段：語言自動判斷</div>
+  <p>輸入或貼上直播辨識出的句子：</p>
+  <textarea id="source" placeholder="在這裡輸入日文或英文……"></textarea>
+  <button onclick="detect()">自動判斷語言</button>
+  <p id="language" class="status">等待輸入</p>
+</section>
+
+<section class="card">
+  <div class="tag">辨識結果</div>
+  <div id="output" class="result">尚無內容</div>
+</section>
+
+<section class="card">
+  <div class="tag">第二階段：繁體中文字幕</div>
+  <p id="translation" class="result">翻譯功能尚未連接</p>
+</section>
+
+<p class="sub">
+目前是語言判斷測試版。尚未接入即時語音辨識、
+翻譯服務及 iPhone 螢幕廣播音訊。
+</p>
+</main>
+
+<script>
+function detect(){
+  const input=document.getElementById("source").value.trim();
+  const lang=document.getElementById("language");
+  const output=document.getElementById("output");
+  const translation=document.getElementById("translation");
+
+  if(!input){
+    lang.textContent="請先輸入文字";
+    return;
+  }
+
+  const japanese=(input.match(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/g)||[]).length;
+  const latin=(input.match(/[a-zA-Z]/g)||[]).length;
+
+  let result;
+  if(japanese>0 && japanese>=latin){
+    result="日文 Japanese";
+  }else if(latin>0){
+    result="英文 English";
+  }else{
+    result="無法判斷";
+  }
+
+  lang.textContent="判斷結果："+result;
+  output.textContent=input;
+  translation.textContent="語言判斷完成，等待接入翻譯引擎。";
+}
+</script>
+</body>
+</html>
