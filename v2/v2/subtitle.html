@@ -118,6 +118,30 @@ button.stop {
   </p>
 </div>
 <div class="panel">
+  <div class="panel">
+  <h3>今日翻譯用量</h3>
+
+  <p id="usage">0 / 50,000 字元</p>
+
+  <progress
+    id="usageBar"
+    value="0"
+    max="50000"
+    style="width:100%">
+  </progress>
+
+  <p id="remaining">剩餘 50,000 字元</p>
+</div>
+
+<div class="panel">
+  <h3>MyMemory 電子郵件</h3>
+
+  <input
+    id="email"
+    type="email"
+    placeholder="輸入電子郵件（選填）"
+    style="width:100%;padding:12px">
+</div>
   <h3>繁體中文字幕</h3>
   <div id="translated" class="output translation">
     等待翻譯……
