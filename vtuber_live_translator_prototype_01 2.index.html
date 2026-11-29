@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>VTuber Live Translator · Prototype 0.1</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d30;--line:#293650;--muted:#9aa8c0;--text:#f4f7fb;--accent:#7dd3fc;--green:#86efac}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101a31,#090d18);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:720px;margin:auto;padding:22px 0 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.tag{font-size:12px;color:#06121d;background:var(--green);padding:5px 9px;border-radius:99px;font-weight:800}
+h1{font-size:25px;margin:18px 0 5px}.sub{color:var(--muted);font-size:14px;line-height:1.5}.panel{background:rgba(21,29,48,.94);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px}
+.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:#64748b}.dot.on{background:#4ade80;box-shadow:0 0 12px #4ade80}
+button{border:0;border-radius:13px;padding:13px 16px;font-size:15px;font-weight:700;background:var(--accent);color:#082032;width:100%;margin-top:12px}
+button.secondary{background:#26344d;color:var(--text)}button:disabled{opacity:.45}
+.row{display:flex;gap:10px}.row button{flex:1}
+.small{font-size:12px;color:var(--muted);line-height:1.55}.label{font-size:12px;color:var(--accent);font-weight:700;letter-spacing:.04em;margin-bottom:8px}
+.transcript{min-height:82px;font-size:17px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.translation{min-height:82px;font-size:20px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+select{background:#26344d;color:white;border:1px solid var(--line);padding:10px;border-radius:10px;width:100%;font-size:15px}
+.note{border-left:3px solid #fbbf24;padding:10px 12px;background:#292316;color:#f8e7bc;border-radius:8px;font-size:13px;line-height:1.55;margin-top:14px}
+footer{color:#718096;font-size:11px;text-align:center;margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><strong>VTuber Live Translator</strong><span class="tag">PROTOTYPE 0.1</span></div>
+  <h1>日英直播翻譯測試台</h1>
+  <div class="sub">第一階段：確認 iPhone 麥克風輸入與瀏覽器語音辨識能力。</div>
+
+  <section class="panel">
+    <div class="status"><span id="dot" class="dot"></span><span id="status">尚未開始</span></div>
+    <div style="margin-top:15px" class="label">辨識模式</div>
+    <select id="mode">
+      <option value="ja-JP">日文測試</option>
+      <option value="en-US">英文測試</option>
+    </select>
+    <div class="row">
+      <button id="start">開始麥克風測試</button>
+      <button id="stop" class="secondary" disabled>停止</button>
+    </div>
+    <div class="small" style="margin-top:10px">請允許 Safari 使用麥克風。這個 0.1 版使用瀏覽器內建語音辨識測試單一語言；尚未實作日英自動切換及中文翻譯。</div>
+  </section>
+
+  <section class="panel">
+    <div class="label">辨識到的原文</div>
+    <div id="source" class="transcript">等待語音輸入……</div>
+  </section>
+  <section class="panel">
+    <div class="label">繁體中文翻譯（下一階段接入）</div>
+    <div id="translated" class="translation">翻譯結果會顯示在這裡。</div>
+  </section>
+
+  <div class="note"><strong>重要限制：</strong>iPhone Safari 的語音辨識通常需要指定辨識語言，不能把這個測試結果當成日英混合自動辨識已經完成。YouTube App 內部音訊也不會自動送進這個網頁。</div>
+  <footer>VTuber Live Translator · local prototype · 0.1</footer>
+</main>
+<script>
+const startBtn=document.getElementById('start'), stopBtn=document.getElementById('stop');
+const statusEl=document.getElementById('status'), dot=document.getElementById('dot');
+const source=document.getElementById('source'), mode=document.getElementById('mode');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null, running=false;
+function status(text,on=false){statusEl.textContent=text;dot.classList.toggle('on',on)}
+if(!SR){startBtn.disabled=true;status('此 Safari 版本未提供 Web Speech 語音辨識');}
+startBtn.addEventListener('click',()=>{
+  if(!SR)return;
+  recognition=new SR();
+  recognition.lang=mode.value;
+  recognition.continuous=true;
+  recognition.interimResults=true;
+  recognition.onstart=()=>{running=true;startBtn.disabled=true;stopBtn.disabled=false;mode.disabled=true;status('正在聆聽麥克風',true)};
+  recognition.onresult=(event)=>{
+    let text='';
+    for(let i=0;i<event.results.length;i++) text+=event.results[i][0].transcript+(event.results[i].isFinal?' ':'');
+    source.textContent=text||'正在辨識……';
+  };
+  recognition.onerror=(event)=>status('辨識錯誤：'+event.error);
+  recognition.onend=()=>{running=false;startBtn.disabled=false;stopBtn.disabled=true;mode.disabled=false;status('辨識已停止')};
+  try{recognition.start()}catch(e){status('無法啟動：'+e.message)}
+});
+stopBtn.addEventListener('click',()=>{if(recognition&&running)recognition.stop()});
+</script>
+</body>
+</html>
